@@ -4,11 +4,11 @@
 
 日本語の画面で対象ファイル・画質・保存先を指定できます。GPUはNVIDIA → AMD → Intel → CPUの順で実動作を確認して自動選択します。
 
-![TsToMp4 V0.0.10 メイン画面。パスと番組名は操作説明用サンプルです](docs/images/main-window.png)
+![TsToMp4 V0.0.11 メイン画面。パスと番組名は操作説明用サンプルです](docs/images/main-window.png)
 
 ## ダウンロード・起動
 
-1. [最新Release](https://github.com/cyfomix-ui/TsToMp4/releases/latest) の `TsToMp4-v0.0.10-win-x64.zip` を展開します。
+1. [最新Release](https://github.com/cyfomix-ui/TsToMp4/releases/latest) の `TsToMp4-v0.0.11-win-x64.zip` を展開します。
 2. **PowerShell 7** と **ffmpeg / ffprobe** を別途用意します。
 3. `TsToMp4Gui.exe` をダブルクリックします。GUIの.NET 8ランタイムと変換用スクリプトはEXEに含まれています。
 4. ffmpeg / ffprobeにPATHが通っていなければ、画面の「…」でそれぞれのEXEを指定します。EXEと同じフォルダに置いても検出できます。
@@ -82,10 +82,14 @@ dotnet run --project .\Gui.Tests -c Release -- $PWD.Path --layout-docs
 # タイトル寸法の確認とサンプル画面生成
 
 pwsh -File .\Backup.ps1
-# oldsourceにバージョン付きソースZIPを作成
+# _Oldsourceにバージョン付きソースZIPを作成
 ```
 
 PDFを再生成する場合は `python -m pip install -r tools/requirements-docs.txt` の後、`python tools/build_manual.py` を実行します。
+
+## V0.0.11
+
+変換中は Windows のタスクバーに全体の進捗を表示します。最小化しても進み具合がわかり、終了・停止時には表示が消えます。
 
 ## V0.0.10
 

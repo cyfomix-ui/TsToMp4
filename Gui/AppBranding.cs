@@ -1,11 +1,11 @@
-﻿using System.Reflection;
+using System.Reflection;
 
 namespace TsToMp4Gui;
 
 internal static class AppBranding
 {
     private static readonly Assembly Assembly = typeof(AppBranding).Assembly;
-    public static string Version => Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.10";
+    public static string Version => Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.11";
     public static string Title => $"TsToMp4 V{Version}";
     private static readonly Lazy<Bitmap> Image = new(() =>
     {

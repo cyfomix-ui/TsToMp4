@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -6,7 +6,7 @@ $root = $PSScriptRoot
 [xml]$projectVersion = Get-Content -LiteralPath (Join-Path $root 'Gui/TsToMp4Gui.csproj') -Raw
 $version = [string]$projectVersion.Project.PropertyGroup.InformationalVersion
 $stamp = [TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'Tokyo Standard Time').ToString('yyyyMMdd_HHmmss')
-$destination = Join-Path $root 'oldsource'
+$destination = Join-Path $root '_Oldsource'
 [IO.Directory]::CreateDirectory($destination) | Out-Null
 $archivePath = Join-Path $destination ('TsToMp4Gui_v' + $version + '_Source_' + $stamp + '.zip')
 $files = @(Get-ChildItem -LiteralPath $root -File -Force | Where-Object { $_.Extension -in @('.ps1', '.md', '.json') -or $_.Name -in @('.gitignore', '.gitattributes') })

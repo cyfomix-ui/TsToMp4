@@ -13,6 +13,7 @@ internal static class Program
             if(args.Length>1&&args[1]=="--live-real"){SynchronizationContext.SetSynchronizationContext(null);PolicyTests.LiveRealAsync(Root).GetAwaiter().GetResult();return 0;}
             if(args.Length>1&&args[1]=="--cached-real"){SynchronizationContext.SetSynchronizationContext(null);PolicyTests.CachedRealAsync(Root).GetAwaiter().GetResult();return 0;}
             if(args.Length>1&&args[1]=="--policy-only"){SynchronizationContext.SetSynchronizationContext(null);PolicyTests.SyntheticAsync(Root).GetAwaiter().GetResult();return 0;}
+ if(args.Length>1&&args[1]=="--taskbar-only"){TaskbarTests.Run();return 0;}
  Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException); Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false); if(args.Length>1&&args[1]=="--color-only"){SynchronizationContext.SetSynchronizationContext(null);var colorDir=Path.Combine(Root,"_Worker","color_validation",Guid.NewGuid().ToString("N"));Directory.CreateDirectory(colorDir);CmTests.VerifyColorProtection(colorDir,new LogoCutEngine(ConversionRunner.FindTool("ffmpeg"),ConversionRunner.FindTool("ffprobe"))).GetAwaiter().GetResult();return 0;} if(args.Length>1 && args[1]=="--layout-docs"){DocumentationScreenshots.Run(Root);return 0;} VerifyStartup(); Render(); if(args.Length>2 && args[1]=="--review-render"){CmTests.RenderReview(Root,args[2]);return 0;} if(args.Length>1 && args[1]=="--cm-only"){SynchronizationContext.SetSynchronizationContext(null);CmTests.RunAsync(Root).GetAwaiter().GetResult();return 0;} if(args.Length > 1 && args[1] == "--render-only") return 0; if(args.Length > 1 && args[1] == "--ui-only") { UiConversion(); return 0; } SynchronizationContext.SetSynchronizationContext(null); RunAsync().GetAwaiter().GetResult(); UiConversion(); SynchronizationContext.SetSynchronizationContext(null); CmTests.RunAsync(Root).GetAwaiter().GetResult(); return 0; }
         catch (Exception ex) { Console.Error.WriteLine(ex); return 1; }
     }
@@ -24,8 +25,8 @@ internal static class Program
         form.Show(); Application.DoEvents();
         form.DrawToBitmap(bitmap, new Rectangle(0, 0, form.Width, form.Height));
         Directory.CreateDirectory(Path.Combine(Root, "_Worker", "gui_validation"));
-        bitmap.Save(Path.Combine(Root, "_Worker", "gui_validation", "gui_v0.0.10.png"));
-        Check(form.Text == AppBranding.Title && AppBranding.Version == "0.0.10", "GUI title matches EXE version V0.0.10");
+        bitmap.Save(Path.Combine(Root, "_Worker", "gui_validation", "gui_v0.0.11.png"));
+        Check(form.Text == AppBranding.Title && AppBranding.Version == "0.0.11", "GUI title matches EXE version V0.0.11");
         VerifyDarkUi(form);
         VerifyFeedback(form);
         CmTests.VerifyChecks(form);
@@ -36,7 +37,7 @@ internal static class Program
         splash.Show(); Application.DoEvents();
         using var splashBitmap = new Bitmap(splash.Width, splash.Height);
         splash.DrawToBitmap(splashBitmap, new Rectangle(0, 0, splash.Width, splash.Height));
-        splashBitmap.Save(Path.Combine(Root, "_Worker", "gui_validation", "splash_v0.0.10.png"));
+        splashBitmap.Save(Path.Combine(Root, "_Worker", "gui_validation", "splash_v0.0.11.png"));
         Check(splash.Text == AppBranding.Title, "splash version matches EXE");
         var controls = Descendants(form).ToArray();
         Check(controls.Any(c => c.Text == "今すぐ停止") && controls.Any(c => c.Text == "次で停止"), "GUI provides both stop modes");
@@ -67,7 +68,7 @@ internal static class Program
                 Check(Contrast(colors.Foreground,colors.Background) >= 4.5, "dropdown text contrast at least 4.5:1 for state " + i);
             }
         }
-        gallery.Save(Path.Combine(Root,"_Worker","gui_validation","dropdown_states_v0.0.10.png"));
+        gallery.Save(Path.Combine(Root,"_Worker","gui_validation","dropdown_states_v0.0.11.png"));
         typeof(MainForm).GetMethod("SetBusy",flags)!.Invoke(form,new object[]{true});
         var input = (TextBox)Field("_input");
         Check(input.Enabled && input.ReadOnly && input.ForeColor == DarkTheme.Text, "running input paths retain readable text while locked");
@@ -75,7 +76,7 @@ internal static class Program
         var number = (DarkNumericUpDown)Field("_offset"); var original = number.Value; number.UpButton();
         Check(number.Value == original && number.Enabled, "locked numeric setting remains readable and cannot spin");
         using var disabled = new Bitmap(form.Width,form.Height); form.DrawToBitmap(disabled,new Rectangle(0,0,form.Width,form.Height));
-        disabled.Save(Path.Combine(Root,"_Worker","gui_validation","gui_locked_v0.0.10.png"));
+        disabled.Save(Path.Combine(Root,"_Worker","gui_validation","gui_locked_v0.0.11.png"));
         typeof(MainForm).GetMethod("SetBusy",flags)!.Invoke(form,new object[]{false});
         var grid = (DataGridView)Field("_files");
         Check(Contrast(grid.DefaultCellStyle.SelectionForeColor,grid.DefaultCellStyle.SelectionBackColor)>=4.5,"selected file row has readable text");
@@ -112,7 +113,7 @@ internal static class Program
         Check(log.SelectionColor==Color.FromArgb(255,159,159),"error log is red");
         Check(((Label)Field("_current")).ForeColor==Color.FromArgb(255,159,159),"error status is red");
         using var b=new Bitmap(form.Width,form.Height); form.DrawToBitmap(b,new Rectangle(0,0,form.Width,form.Height));
-        b.Save(Path.Combine(Root,"_Worker","gui_validation","feedback_v0.0.10.png"));
+        b.Save(Path.Combine(Root,"_Worker","gui_validation","feedback_v0.0.11.png"));
     }
     static void VerifyDurationColumnsAndMarquee(MainForm form)
     {
@@ -136,7 +137,7 @@ internal static class Program
         grid.CurrentCell=grid.Rows[1].Cells["name"];grid.Rows[1].Selected=true;
         Check(Convert.ToDouble(offset.GetValue(form))==0,"changing selected row resets filename scrolling");
         grid.Rows[0].Cells["name"].Value=original;
-        using var picture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(picture,new Rectangle(Point.Empty,picture.Size));picture.Save(Path.Combine(Root,"_Worker","gui_validation","duration_columns_v0.0.10.png"));
+        using var picture=new Bitmap(form.Width,form.Height);form.DrawToBitmap(picture,new Rectangle(Point.Empty,picture.Size));picture.Save(Path.Combine(Root,"_Worker","gui_validation","duration_columns_v0.0.11.png"));
     }
     static void VerifyListMetadata()
     {
@@ -245,7 +246,7 @@ internal static class Program
                 Application.DoEvents(); Thread.Sleep(20);
                 if(!pictured && ((ProgressBar)Field("_fileProgress")).Value > 0) {
                     using var b = new Bitmap(form.Width, form.Height); form.DrawToBitmap(b, new Rectangle(0, 0, form.Width, form.Height));
-                    b.Save(Path.Combine(Root,"_Worker","gui_validation","gui_running_v0.0.10.png")); pictured = true;
+                    b.Save(Path.Combine(Root,"_Worker","gui_validation","gui_running_v0.0.11.png")); pictured = true;
                 }
                 if(DateTime.UtcNow > deadline) throw new Exception("UI conversion timeout");
             }
@@ -259,7 +260,7 @@ internal static class Program
             Check(rows.Values.Where(row=>row.Cells["status"].Value?.ToString()=="完了").All(row=>row.Cells["sourceDuration"].Value?.ToString()=="00:00:12"&&row.Cells["outputDuration"].Value?.ToString()=="00:00:12"),"actual conversion results show measured source and output playback durations");
             Check(pictured,"actual GUI receives and renders live worker progress");
             Check(((Label)Field("_current")).Text.Contains("一部失敗") && ((ProgressBar)Field("_totalProgress")).Value == 100,"actual GUI completes batch and reports corrupt input: "+((Label)Field("_current")).Text+" / "+((ProgressBar)Field("_totalProgress")).Value+" / "+((RichTextBox)Field("_log")).Text);
-            using var bitmap = new Bitmap(form.Width, form.Height); form.DrawToBitmap(bitmap,new Rectangle(0,0,form.Width,form.Height)); bitmap.Save(Path.Combine(Root,"_Worker","gui_validation","gui_completed_v0.0.10.png"));
+            using var bitmap = new Bitmap(form.Width, form.Height); form.DrawToBitmap(bitmap,new Rectangle(0,0,form.Width,form.Height)); bitmap.Save(Path.Combine(Root,"_Worker","gui_validation","gui_completed_v0.0.11.png"));
         } finally { if(previous is not null) File.WriteAllBytes(settingsPath,previous); else if(File.Exists(settingsPath))File.Delete(settingsPath); }
     }
 

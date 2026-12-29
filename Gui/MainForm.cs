@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 namespace TsToMp4Gui;
@@ -38,6 +38,10 @@ internal sealed class MainForm : Form
     private readonly Dictionary<string,CutPlan> _plans=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,string> _converted=new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string,CmReviewForm> _reviews=new(StringComparer.OrdinalIgnoreCase);
+    private readonly TaskbarProgress _taskbar = new();
+    private double _currentWorkProgress;
+    private bool _activeHasMp4, _activeHasCm;
+    internal double TaskbarPercent => _plannedCount <= 0 ? 0 : Math.Clamp((_done + _currentWorkProgress) / _plannedCount * 100, 0, 100);
     private int _plannedCount;
     private ConversionRunner? _runner;
     private bool _busy, _closeAfterStop, _finishedEvent, _draining;
@@ -336,7 +340,7 @@ internal sealed class MainForm : Form
             var id = DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N")[..8];
             _lastRunDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TsToMp4", "runs", id);
             var job = new JobConfig(steps.Select(step=>step.Path).ToArray(), output, _ffmpeg.Text.Trim(), _ffprobe.Text.Trim(), EncoderKeys[_encoder.SelectedIndex], QualityKeys[_quality.SelectedIndex], ScaleKeys[_scale.SelectedIndex], _deinterlace.Checked, (double)_offset.Value, _moveSource.Checked, id, _lastRunDir, Path.Combine(_lastRunDir, "stop-after-file"),steps,_cmOutput.Text.Trim(),_logoProfile.Text.Trim(),DetectionKeys[_detection.SelectedIndex],PolicyKeys[_policy.SelectedIndex],_guardCuts.Checked,(double)_expectedMinutes.Value,(double)_toleranceMinutes.Value);
-            _done = _ok = _failed = _skipped = 0; _duration = _seconds = 0; _finishedEvent = false; _activePath = null;
+            _done = _ok = _failed = _skipped = 0; _duration = _seconds = 0; _finishedEvent = false; _activePath = null; _currentWorkProgress = 0;
             _log.Clear(); _lastError = ""; _current.ForeColor = _details.ForeColor = DarkTheme.Text; UpdateTotal(); _fileProgress.Value = _totalProgress.Value = 0; _fileProgress.Style = ProgressBarStyle.Marquee; _percent.Text = "準備中"; _current.Text = "準備中…"; _chosen.Text = "使用エンコーダ: 確認中";
             _elapsed.Restart(); SetBusy(true); AppendLog("変換を開始します。ログ: " + _lastRunDir);
             var code = await _runner.RunAsync(job);
@@ -441,7 +445,7 @@ internal sealed class MainForm : Form
     }
     private void SetBusy(bool busy)
     {
-        _busy = busy; foreach (var control in _settingsControls) LockSettings(control, busy);
+        _busy = busy; UpdateTaskbar(); foreach (var control in _settingsControls) LockSettings(control, busy);
         _files.Invalidate();
         _start.Enabled = !busy; _stopAfter.Enabled = _stopNow.Enabled = busy; _stopAfter.Text = "次で停止";
         _openLogs.Enabled = !string.IsNullOrWhiteSpace(_lastRunDir);
@@ -456,6 +460,25 @@ internal sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e); DarkTheme.DarkTitleBar(this);
+    }
+    protected override void WndProc(ref Message message)
+    {
+        base.WndProc(ref message);
+        if (message.Msg == TaskbarProgress.ButtonCreatedMessage) { _taskbar.ButtonCreated(); UpdateTaskbar(); }
+    }
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        _taskbar.Dispose(); base.OnHandleDestroyed(e);
+    }
+    private void UpdateTaskbar()
+    {
+        if (IsHandleCreated && !IsDisposed) _taskbar.Update(Handle, _busy, TaskbarPercent);
+    }
+    private void ReportWorkProgress(double fraction)
+    {
+        // Detection/export callbacks can restart their percentages; overall progress never goes backwards.
+        _currentWorkProgress = Math.Max(_currentWorkProgress, Math.Clamp(fraction, 0, .99));
+        UpdateTaskbar();
     }
     private void StopNow() { _stopNow.Enabled = _stopAfter.Enabled = false; _current.Text = "停止処理中…"; _runner?.StopNow(); }
     private void DrainLines()
@@ -483,13 +506,17 @@ internal sealed class MainForm : Form
                 ShowProof();AppendLog("局ロゴ検出: "+Path.GetFileName(S("path"))+" / "+plan.Location+" / 本編 "+plan.Segments.Count+"区間");break;
             case "cm_progress":
                 var cmPct=Math.Clamp(e.GetProperty("percent").GetDouble(),0,99);_fileProgress.Style=ProgressBarStyle.Continuous;_fileProgress.Value=(int)cmPct;_percent.Text=$"CM {cmPct:F0}%";_details.Text=S("message");
+                ReportWorkProgress((_activeHasMp4 ? .5 : 0) + cmPct / 100 * (_activeHasMp4 ? .5 : 1));
                 if(_rows.TryGetValue(S("path"),out var cmRow)){cmRow.Cells["status"].Value="CM処理中";cmRow.Cells["percent"].Value=_percent.Text;}break;
             case "cm_saved": _cutOutputs[S("path")]=S("output");AppendLog("CM保存: "+S("output"));break;
             case "encoder": _chosen.Text = "使用: " + S("name"); AppendLog(_chosen.Text); break;
             case "workdir": AppendLog("中間ファイル: " + S("path")); break;
             case "phase": _details.Text = S("message"); break;
             case "file":
-                _activePath = S("path"); _duration = _seconds = 0; _fileProgress.Value = 0; _fileProgress.Style = ProgressBarStyle.Marquee; _percent.Text = "解析中";
+                _activePath = S("path"); _currentWorkProgress = 0;
+                _activeHasMp4 = _rows.TryGetValue(_activePath, out var workRow) && Convert.ToBoolean(workRow.Cells["mp4"].Value);
+                _activeHasCm = workRow is not null && Convert.ToBoolean(workRow.Cells["cm"].Value);
+                UpdateTaskbar(); _duration = _seconds = 0; _fileProgress.Value = 0; _fileProgress.Style = ProgressBarStyle.Marquee; _percent.Text = "解析中";
                 _current.Text = $"{_done + 1} / {_plannedCount}   {Path.GetFileName(_activePath)}";
                 if (_rows.TryGetValue(_activePath, out var row)) { row.Cells["status"].Value = "処理中"; row.Cells["percent"].Value = "解析中";  }
                 break;
@@ -499,15 +526,17 @@ internal sealed class MainForm : Form
             case "duration": _duration = e.GetProperty("seconds").GetDouble();
                 if(_activePath is not null&&_rows.TryGetValue(_activePath,out var durationRow))durationRow.Cells["sourceDuration"].Value=MediaDuration.Format(_duration); AppendLog("映像: " + S("video") + " / 音声: " + S("audio")); break;
             case "progress":
+                _activeHasMp4 = true;
                 _seconds = e.GetProperty("seconds").GetDouble(); var pct = _duration > 0 ? Math.Clamp(_seconds / _duration * 100, 0, 99) : 0;
                 _fileProgress.Style = _duration > 0 ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee; _fileProgress.Value = (int)pct;
+                ReportWorkProgress(pct / 100 * (_activeHasCm ? .5 : 1));
                 _percent.Text = _duration > 0 ? $"{pct:F1}%" : "長さ不明";
                 var remaining = ""; if (double.TryParse(S("speed").TrimEnd('x'), NumberStyles.Float, CultureInfo.InvariantCulture, out var speed) && speed > 0 && _duration > 0) remaining = $"   残り目安 {Clock(TimeSpan.FromSeconds(Math.Max(0, (_duration - _seconds) / speed)))}";
                 _details.Text = $"処理済み {Clock(TimeSpan.FromSeconds(_seconds))} / {(_duration > 0 ? Clock(TimeSpan.FromSeconds(_duration)) : "長さ不明")}   速度 {S("speed")}{remaining}";
                 if (_activePath is not null && _rows.TryGetValue(_activePath, out var active)) active.Cells["percent"].Value = _percent.Text;
                 UpdateTotal(); break;
             case "result":
-                _done++; var status = S("status"); if (status == "ok") _ok++; else if (status == "skip") _skipped++; else _failed++;
+                _currentWorkProgress = 0; _done++; var status = S("status"); if (status == "ok") _ok++; else if (status == "skip") _skipped++; else _failed++;
                 if (_rows.TryGetValue(S("path"), out var result)) {
                     result.Cells["status"].Value = status == "ok" ? "完了" : status == "skip" ? "スキップ" : status=="review" ? "要確認" : "失敗"; result.Cells["percent"].Value = status == "ok" ? "100%" : "—";
                     result.DefaultCellStyle.ForeColor = status == "error" ? Color.FromArgb(255, 159, 159) : status == "ok" ? Color.FromArgb(132, 227, 175) : DarkTheme.Muted;
@@ -526,7 +555,7 @@ internal sealed class MainForm : Form
                 _details.Text = $"完了 {_ok} / スキップ {_skipped} / 失敗 {_failed} / 未処理 {Math.Max(0, _plannedCount - _done)}"; AppendLog(_current.Text + " — " + _details.Text, _failed > 0); break;
         }
     }
-    private void UpdateTotal() { var count=_plannedCount>0?_plannedCount:_rows.Count; _totalProgress.Value = count == 0 ? 0 : (int)Math.Clamp((double)_done / count * 100, 0, 100); _totalText.Text = $"{_done} / {count} 件  ({_totalProgress.Value}%)"; }
+    private void UpdateTotal() { var count=_plannedCount>0?_plannedCount:_rows.Count; _totalProgress.Value = count == 0 ? 0 : (int)Math.Clamp((double)_done / count * 100, 0, 100); _totalText.Text = $"{_done} / {count} 件  ({_totalProgress.Value}%)"; UpdateTaskbar(); }
     private void AppendLog(string text, bool isError = false)
     {
         if (string.IsNullOrWhiteSpace(text)) return;

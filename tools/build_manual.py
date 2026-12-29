@@ -76,7 +76,7 @@ with PILImage.open(IMAGES / 'main-window.png') as img:
     img.crop((0, int(h * .27), int(w * .67), int(h * .52))).save(IMAGES / 'settings-detail.png')
 
 add('TsToMp4', 'title')
-add('TS / MP4 一括変換・CMカット\n操作ガイド  V0.0.10', 'h1')
+add('TS / MP4 一括変換・CMカット\n操作ガイド  V0.0.11', 'h1')
 add('Windows x64  |  日本語GUI  |  2026年10月19日', 'small')
 pic('main-window.png', 325)
 add('画面はサンプルのパス・ファイル名を使った実アプリの表示です。', 'small')
@@ -181,13 +181,13 @@ def footer(canvas, doc):
     canvas.line(44, 42, A4[0] - 44, 42)
     canvas.setFont('Japanese', 8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(44, 28, 'TsToMp4 V0.0.10  /  操作ガイド')
+    canvas.drawString(44, 28, 'TsToMp4 V0.0.11  /  操作ガイド')
     canvas.drawRightString(A4[0] - 44, 28, str(doc.page))
     canvas.restoreState()
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 doc = SimpleDocTemplate(str(OUT), pagesize=A4, rightMargin=44, leftMargin=44,
-    topMargin=38, bottomMargin=55, title='TsToMp4 V0.0.10 操作ガイド', author='cyfomix-ui')
+    topMargin=38, bottomMargin=55, title='TsToMp4 V0.0.11 操作ガイド', author='cyfomix-ui')
 doc.build(story, onFirstPage=footer, onLaterPages=footer)
 print(OUT)
 

@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param([switch]$Run)
+param([switch]$Run, [string]$OutputDirectory = (Join-Path $PSScriptRoot 'release'))
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'Gui/TsToMp4Gui.csproj'
-$destination = Join-Path $PSScriptRoot 'release'
-dotnet publish $project -c Release -r win-x64 --self-contained true -o $destination /p:PublishSingleFile=true /p:PublishTrimmed=false /p:EnableCompressionInSingleFile=true
+$destination = [IO.Path]::GetFullPath($OutputDirectory)
+dotnet publish $project -c Release -r win-x64 --self-contained true -o $destination /p:IncludeNativeLibrariesForSelfExtract=true /p:PublishSingleFile=true /p:PublishTrimmed=false /p:EnableCompressionInSingleFile=true
 if ($LASTEXITCODE -ne 0) { throw 'GUI build failed.' }
 foreach ($name in @('README.md', 'README_GUI.md', 'CHANGELOG.md')) {
     if (Test-Path -LiteralPath (Join-Path $PSScriptRoot $name)) {
